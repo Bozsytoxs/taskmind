@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>TaskMind</title>
+<meta name="claude:search" content="TaskMind is a clickable prototype of an AI productivity app with tasks, notes, calendar, reminders, an assistant, search and a dashboard. Type a plain sentence to create a task, summarize a note, or ask what to do today. The AI is simulated with simple rules.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* one column, five tabs at the bottom */
+:root{--bg:#f3f5f8;--card:#fff;--fg:#172033;--mute:#5d6880;--line:#dbe0e9;--acc:#3346d3;--on:#fff;--hi:#c62f3b;--mid:#9a6400;--lo:#1d7a4f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10141d;--card:#1a202c;--fg:#e8ecf5;--mute:#9aa5bb;--line:#2d3546;--acc:#93a2ff;--on:#10141d;--hi:#ff8088;--mid:#e8b45a;--lo:#66cf9b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10141d;--card:#1a202c;--fg:#e8ecf5;--mute:#9aa5bb;--line:#2d3546;--acc:#93a2ff;--on:#10141d;--hi:#ff8088;--mid:#e8b45a;--lo:#66cf9b;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 90px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:20px 0 8px}
+small,.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;min-width:0;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}
+input,textarea,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;max-width:100%}
+textarea{width:100%;min-height:90px}
+button{cursor:pointer}button.p{background:var(--acc);color:var(--on);border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.done .t{text-decoration:line-through;color:var(--mute)}
+.High{color:var(--hi)}.Medium{color:var(--mid)}.Low{color:var(--lo)}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats .card{margin:0}.stats b{font-size:24px;display:block}
+.bar{display:grid;grid-template-columns:64px 1fr 28px;gap:8px;align-items:center;margin:5px 0}
+.bar i{display:block;height:12px;background:var(--acc);border-radius:3px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{border:0;border-radius:0;padding:14px 2px;font-size:13px}
+nav button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:inset 0 3px var(--acc)}
+.me{background:var(--acc);color:var(--on);margin-left:40px}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><h1 class="grow">TaskMind</h1><button id="reset">Reset sample data</button></div>
+<small>Prototype. Data is sample data saved in this browser. The AI is simulated with simple rules, and reminders do not send notifications.</small>
+<div id="view"></div>
+</main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const nice=s=>s?new Date(s+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'No date';
+const T=(id,title,date,time,imp,mins,cat,done=false,dep=null,type='Task')=>({id,title,date,time,imp,mins,cat,done,dep,type});
+const seed=()=>({tasks:[
+T(1,'Team meeting',day(0),'09:00',2,60,'Work',false,null,'Meeting'),
+T(2,'Complete API integration',day(0),'11:00',3,180,'Work'),
+T(3,'Project review',day(1),'15:00',3,60,'Work',false,2,'Meeting'),
+T(4,'Prepare interview presentation',day(2),'10:00',3,120,'Career'),
+T(5,'Complete documentation',day(4),'',2,90,'Work'),
+T(6,'Organize project files',day(9),'',1,30,'Admin'),
+T(7,'Study session',day(0),'18:00',2,60,'Study'),
+T(8,'Submit status report',day(-1),'',2,45,'Work'),
+T(9,'Set up repository',day(-1),'',2,40,'Work',true),
+T(10,'Read VLAN notes',day(-2),'',1,30,'Study',true),
+T(11,'Update CV',day(-3),'',3,60,'Career',true)],
+notes:[
+{id:1,title:'Project meeting',cat:'Meeting',tags:'api, deadline',pin:true,body:'The project deadline is Friday. API integration is pending. Testing needs to be completed. Final review is scheduled tomorrow.'},
+{id:2,title:'Interview preparation',cat:'Study',tags:'career',pin:false,body:'Research the company. Practise questions about past projects. Prepare five slides on the network design.'},
+{id:3,title:'App ideas',cat:'Idea',tags:'ai',pin:false,body:'Voice input for new tasks. Weekly email digest.'}],
+chat:[]});
+let S;try{S=JSON.parse(localStorage.getItem('taskmind'))}catch(e){}
+if(!S||!S.tasks)S=seed();
+const save=()=>{try{localStorage.setItem('taskmind',JSON.stringify(S))}catch(e){}};
+let tab='Home',draft=null,edit=null,q='',sumId=null,del=null;
+
+const daysTo=t=>t.date?Math.round((new Date(t.date+'T12:00')-new Date(day(0)+'T12:00'))/864e5):30;
+const blocked=t=>S.tasks.some(x=>x.id===t.dep&&!x.done);
+function score(t){const d=daysTo(t);let s=(d<0?6:d<=1?5:d<=3?3:d<=7?1:0)+t.imp*2+(t.mins>=120?1:0);if(blocked(t))s-=3;if(S.tasks.some(x=>!x.done&&x.dep===t.id))s+=2;return s}
+const prio=t=>{const s=score(t);return s>=9?'High':s>=6?'Medium':'Low'};
+const open=()=>S.tasks.filter(t=>!t.done).sort((a,b)=>score(b)-score(a));
+const why=t=>{const d=daysTo(t);return (d<0?'overdue':d===0?'due today':d===30&&!t.date?'no date':'due in '+d+' day'+(d>1?'s':''))+', '+t.mins+' min'+(blocked(t)?', waiting on another task':'')};
+
+const task=t=>`<div class="card row ${t.done?'done':''}"><input type="checkbox" aria-label="Done: ${esc(t.title)}" data-done="${t.id}" ${t.done?'checked':''}><div class="grow"><div class="t">${esc(t.title)}</div><small>${nice(t.date)} ${t.time} · ${t.cat}<br>${t.done?'Completed':`<b class="${prio(t)}">${prio(t)} priority</b> (suggested): ${why(t)}`}</small></div><button data-deltask="${t.id}" aria-label="Delete ${esc(t.title)}">${del==='t'+t.id?'Tap to confirm':'✕'}</button></div>`;
+
+function parse(text){
+ const s=text.toLowerCase(),names=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+ let dates=[];
+ if(/\btoday\b|tonight/.test(s))dates=[day(0)];else if(/tomorrow/.test(s))dates=[day(1)];
+ else{const i=names.findIndex(n=>s.includes(n));if(i>=0){const n=(i-new Date().getDay()+7)%7||7;dates=/next\s+\w+day/.test(s)?[day(n),day(n+7)]:[day(n)]}}
+ const m=s.match(/\bat\s+(\d{1,2})(?::(\d\d))?\s*(am|pm)?/);let time='';
+ if(m){let h=+m[1];if(m[3]==='pm'&&h<12)h+=12;if(m[3]==='am'&&h===12)h=0;if(h<24)time=String(h).padStart(2,'0')+':'+(m[2]||'00')}
+ let title=text.replace(/^\s*(please\s+)?(remind me (to|about)|i need to|add a task to)\s+/i,'').replace(/\b(on\s+|next\s+|this\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|today|tomorrow|tonight)\b/ig,'').replace(/\bat\s+\d{1,2}(:\d\d)?\s*(am|pm)?/ig,'').replace(/[.\s]+$/,'').trim()||text;
+ return{title:title[0].toUpperCase()+title.slice(1),dates,date:dates[0]||'',time,imp:/interview|urgent|exam|deadline|important/.test(s)?3:2,type:/remind/.test(s)?'Reminder':/meet|review/.test(s)?'Meeting':'Task'}}
+
+const groups=[['interview','career','cv','job','presentation','slides','company'],['api','testing','project','review','documentation','repository','deadline','report'],['study','read','vlan','notes','exam']];
+function find(query){
+ const words=query.toLowerCase().match(/[a-z]{3,}/g)||[];const stop=['the','things','related','upcoming','and','for','about','with'];
+ let w=words.filter(x=>!stop.includes(x));groups.forEach(g=>{if(g.some(x=>w.includes(x)))w=w.concat(g)});
+ const hit=s=>w.some(x=>s.toLowerCase().includes(x));
+ return{tasks:S.tasks.filter(t=>hit(t.title+' '+t.cat)),notes:S.notes.filter(n=>hit(n.title+' '+n.tags+' '+n.body))}}
+
+const points=b=>b.split(/(?<=[.!?])\s+|\n+/).filter(x=>x.trim()).slice(0,5);
+function answer(x){
+ const s=x.toLowerCase(),o=open(),list=a=>a.length?a.map(t=>'• '+t.title+' ('+nice(t.date)+')').join('\n'):'Nothing found.';
+ if(/summar/.test(s)){const f=find(s).notes[0]||S.notes[0];return f?'Key points from "'+f.title+'":\n'+points(f.body).map(p=>'• '+p).join('\n'):'You have no notes yet.'}
+ if(/today|finish/.test(s))return'Due today or overdue:\n'+list(o.filter(t=>daysTo(t)<=0));
+ if(/priorit|first/.test(s))return'Start with these:\n'+list(o.slice(0,3));
+ if(/deadline|week/.test(s))return'Due in the next 7 days:\n'+list(o.filter(t=>t.date&&daysTo(t)>=0&&daysTo(t)<=7).sort((a,b)=>a.date.localeCompare(b.date)));
+ if(/plan/.test(s)){const a=o.filter(t=>daysTo(t)<=1).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));return'Suggested plan:\n'+(a.map(t=>(t.time||'Any time')+'  '+t.title+(daysTo(t)>0?' (tomorrow)':'')).join('\n')||'Your day is free.')}
+ return'This prototype answers about today, priorities, deadlines, planning your day and summarizing notes.'}
+
+const bars=(rows)=>{const max=Math.max(1,...rows.map(r=>r[1]));return`<div class="card">${rows.map(r=>`<div class="bar"><span>${r[0]}</span><span><i style="width:${r[1]/max*100}%"></i></span><span>${r[1]}</span></div>`).join('')}</div>`};
+
+const views={
+Home(){const all=S.tasks.length,done=S.tasks.filter(t=>t.done),over=open().filter(t=>daysTo(t)<0).length,rate=all?Math.round(done.length/all*100):0;
+ const cats={};open().forEach(t=>cats[t.cat]=(cats[t.cat]||0)+1);
+ return`<h2>Add a task in plain words</h2><form id="ai" class="row"><input id="say" class="grow" aria-label="Describe a task" value="Remind me to prepare for my interview next Friday"><button class="p">Extract</button></form>
+ ${draft?`<form id="confirm" class="card"><b>Check before saving</b><p><input id="dt" aria-label="Title" value="${esc(draft.title)}" style="width:100%"></p>${draft.dates.length>1?`<p>"Next" can mean two dates. Pick one:<br>${draft.dates.map((d,i)=>`<label><input type="radio" name="pick" value="${d}" ${i?'':'checked'}> ${nice(d)}</label><br>`).join('')}</p>`:''}<div class="row">${draft.dates.length>1?'':`<input type="date" id="dd" aria-label="Date" value="${draft.date}">`}<input type="time" id="tm" aria-label="Time" value="${draft.time}"><select id="im" aria-label="Importance"><option value="3" ${draft.imp===3?'selected':''}>Important</option><option value="2" ${draft.imp===2?'selected':''}>Normal</option><option value="1">Minor</option></select><button class="p">Save task</button></div></form>`:''}
+ <h2>Do next</h2>${open().slice(0,3).map(task).join('')||'<p class="mute">All done.</p>'}
+ <h2>Productivity</h2><div class="stats"><div class="card"><b>${done.length}</b>Completed</div><div class="card"><b>${all-done.length}</b>Pending</div><div class="card"><b>${over}</b>Overdue</div><div class="card"><b>${rate}%</b>Completion rate</div></div>
+ <p class="mute">Estimated time on completed tasks: ${done.reduce((a,t)=>a+t.mins,0)} minutes</p>
+ <h2>Tasks completed per day (example)</h2>${bars([['Mon',8],['Tue',6],['Wed',9],['Thu',5],['Fri',8]])}
+ <h2>Monthly trend (example)</h2>${bars([['Week 1',22],['Week 2',27],['Week 3',31],['Week 4',36]])}
+ <h2>Open tasks by category</h2>${bars(Object.entries(cats))}`},
+Tasks(){return`<h2>Search by meaning</h2><form id="find" class="row"><input id="fq" class="grow" aria-label="Search" placeholder="things related to my interview" value="${esc(q)}"><button class="p">Search</button></form>${q?(()=>{const r=find(q);return`<h2>Results</h2>${r.tasks.map(task).join('')}${r.notes.map(n=>`<div class="card"><small>Note</small><div>${esc(n.title)}</div></div>`).join('')}${r.tasks.length+r.notes.length?'':'<p class="mute">No matches. Try interview, project or study.</p>'}`})():`<h2>Open</h2>${open().map(task).join('')}<h2>Completed</h2>${S.tasks.filter(t=>t.done).map(task).join('')}`}`},
+Notes(){const n=edit&&S.notes.find(x=>x.id===edit)||{title:'',cat:'Text',tags:'',body:''};
+ return`<h2>${edit?'Edit note':'New note'}</h2><form id="note" class="card"><p><input id="nt" required aria-label="Title" placeholder="Title" value="${esc(n.title)}" style="width:100%"></p><p class="row"><select id="nc" aria-label="Category">${['Text','Meeting','Idea','Study','Project'].map(c=>`<option ${c===n.cat?'selected':''}>${c}</option>`).join('')}</select><input id="ng" class="grow" aria-label="Tags" placeholder="Tags" value="${esc(n.tags)}"></p><textarea id="nb" required aria-label="Note" placeholder="Write or paste your note">${esc(n.body)}</textarea><button class="p">Save note</button></form>
+ <input id="ns" aria-label="Filter notes" placeholder="Filter by word, tag or category" style="width:100%;margin-bottom:10px">
+ ${[...S.notes].sort((a,b)=>b.pin-a.pin).map(n=>`<div class="card nitem"><div class="row"><b class="grow">${n.pin?'📌 ':''}${esc(n.title)}</b><span class="tag">${n.cat}</span></div><p>${esc(n.body)}</p><small>${esc(n.tags)}</small>${sumId===n.id?`<p><b>Key points (simulated)</b><br>${points(n.body).map(p=>'• '+esc(p)).join('<br>')}</p>`:''}<div class="row"><button class="p" data-sum="${n.id}">Summarize</button><button data-pin="${n.id}">${n.pin?'Unpin':'Pin'}</button><button data-edit="${n.id}">Edit</button><button data-delnote="${n.id}">${del==='n'+n.id?'Tap to confirm':'Delete'}</button></div></div>`).join('')}`},
+Calendar(){return Array.from({length:7},(_,i)=>{const d=day(i),a=S.tasks.filter(t=>t.date===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));return`<h2>${i===0?'Today, ':''}${nice(d)}</h2>${a.length?a.map(t=>`<div class="card row ${t.done?'done':''}"><b>${t.time||'Any'}</b><span class="grow t">${esc(t.title)}</span><span class="tag">${t.type}</span></div>`).join(''):'<p class="mute">Nothing scheduled.</p>'}`}).join('')},
+Assistant(){return`<h2>Ask about your tasks and notes</h2><div class="row">${['What do I need to finish today?','Which tasks should I prioritize?','Summarize my project notes.','Plan my day.','What deadlines are coming this week?'].map(x=>`<button data-ask="${x}">${x}</button>`).join('')}</div><p></p>${S.chat.map(m=>`<div class="card ${m.me?'me':''}" style="white-space:pre-wrap">${esc(m.x)}</div>`).join('')}<form id="chat" class="row"><input id="cq" class="grow" aria-label="Question" placeholder="Type a question"><button class="p">Send</button></form>`}};
+
+function render(){
+ $('#view').innerHTML=views[tab]();
+ $('#nav').innerHTML=['Home','Tasks','Notes','Calendar','Assistant'].map(t=>`<button data-tab="${t}" aria-current="${t===tab}">${t}</button>`).join('');save()}
+const ask=x=>{if(!x.trim())return;S.chat.push({me:1,x},{x:answer(x)});S.chat=S.chat.slice(-12);render();$('#chat').scrollIntoView({block:'end'})};
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-done]');if(!b)return;const d=b.dataset,id=+(d.done||d.deltask||d.sum||d.pin||d.edit||d.delnote);
+ if(d.tab){tab=d.tab;del=null;scrollTo(0,0)}
+ else if(d.done){const t=S.tasks.find(t=>t.id===id);t.done=!t.done}
+ else if(d.deltask){if(del==='t'+id){S.tasks=S.tasks.filter(t=>t.id!==id);del=null}else del='t'+id}
+ else if(d.delnote){if(del==='n'+id){S.notes=S.notes.filter(n=>n.id!==id);del=null;if(edit===id)edit=null}else del='n'+id}
+ else if(d.sum)sumId=sumId===id?null:id;
+ else if(d.pin){const n=S.notes.find(n=>n.id===id);n.pin=!n.pin}
+ else if(d.edit){edit=id;render();scrollTo(0,0);return}
+ else if(d.ask){ask(d.ask);return}
+ else if(b.id==='reset'){S=seed();draft=edit=del=null;q=''}
+ else return;
+ render()});
+document.addEventListener('input',e=>{if(e.target.id==='ns'){const v=e.target.value.toLowerCase();document.querySelectorAll('.nitem').forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(v))}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.getAttribute('id'),v=s=>$(s).value;
+ if(f==='ai'){if(!v('#say').trim())return;draft=parse(v('#say'))}
+ else if(f==='confirm'){const p=$('[name=pick]:checked');S.tasks.push(T(Date.now(),v('#dt')||draft.title,p?p.value:v('#dd'),v('#tm'),+v('#im'),60,/interview|cv/i.test(v('#dt'))?'Career':'Work',false,null,draft.type));draft=null}
+ else if(f==='find')q=v('#fq').trim();
+ else if(f==='note'){const n={title:v('#nt'),cat:v('#nc'),tags:v('#ng'),body:v('#nb')};const old=S.notes.find(x=>x.id===edit);if(old)Object.assign(old,n);else S.notes.push({id:Date.now(),pin:false,...n});edit=null}
+ else if(f==='chat'){ask(v('#cq'));return}
+ render()});
+render();
+</script>
+</body>
+</html>
